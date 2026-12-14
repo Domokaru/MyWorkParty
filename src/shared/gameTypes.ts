@@ -8,6 +8,19 @@ export const DEFAULT_DRAWING_ROUND_COUNT = 5;
 export const MIN_DRAWING_ROUND_COUNT = 1;
 export const MAX_DRAWING_ROUND_COUNT = 15;
 
+export const TIMER_INCREMENT_SEC = 30;
+export const MIN_TRIVIA_DURATION_SEC = 60;
+export const MAX_TRIVIA_DURATION_SEC = 240;
+export const DEFAULT_TRIVIA_DURATION_SEC = 60;
+
+export const MIN_DRAWING_DURATION_SEC = 60;
+export const MAX_DRAWING_DURATION_SEC = 300;
+export const DEFAULT_DRAWING_DURATION_SEC = 90;
+
+export const MIN_DRAWING_GUESS_DURATION_SEC = 0;
+export const MAX_DRAWING_GUESS_DURATION_SEC = 120;
+export const DEFAULT_DRAWING_GUESS_DURATION_SEC = 60;
+
 export type GamePhase =
   | 'LOBBY'
   | 'TRIVIA_QUESTION'
@@ -17,6 +30,16 @@ export type GamePhase =
   | 'DRAWING_GUESS'
   | 'DRAWING_REVEAL'
   | 'FINAL_LEADERBOARD';
+
+export function canAdjustTimersInPhase(phase: GamePhase): boolean {
+  return (
+    phase === 'LOBBY' ||
+    phase === 'TRIVIA_REVEAL' ||
+    phase === 'DRAWING_REVEAL' ||
+    phase === 'LEADERBOARD' ||
+    phase === 'FINAL_LEADERBOARD'
+  );
+}
 
 export type TriviaOptionKey = 'A' | 'B' | 'C' | 'D';
 
@@ -103,6 +126,9 @@ export interface RoomState {
   currentQuestionId: string | null;
   triviaRoundCount: number;
   drawingRoundCount: number;
+  triviaDurationSec: number;
+  drawingDurationSec: number;
+  drawingGuessDurationSec: number;
   sessionQuestionIds: string[];
   currentQuestionIndex: number;
   presetId: SessionPresetId;
@@ -223,10 +249,28 @@ export const TRIVIA_OPTION_META: Record<
 };
 
 export const PHASE_TIMERS_MS = {
-  TRIVIA_QUESTION: 20_000,
-  DRAWING: 60_000,
-  DRAWING_GUESS: 30_000,
+  TRIVIA_QUESTION: DEFAULT_TRIVIA_DURATION_SEC * 1000,
+  DRAWING: DEFAULT_DRAWING_DURATION_SEC * 1000,
+  DRAWING_GUESS: DEFAULT_DRAWING_GUESS_DURATION_SEC * 1000,
 } as const;
+
+export function formatDurationSetting(seconds: number): string {
+  const safe = Math.max(0, Math.round(seconds));
+  if (safe === 0) return '0s (Skip)';
+  const mins = Math.floor(safe / 60);
+  const rem = safe % 60;
+  if (mins === 0) return `${rem}s`;
+  if (rem === 0) return `${mins}m`;
+  return `${mins}m ${rem}s`;
+}
+
+export function formatCountdown(seconds: number): string {
+  const safe = Math.max(0, Math.round(seconds));
+  if (safe < 60) return `${safe}s`;
+  const mins = Math.floor(safe / 60);
+  const rem = safe % 60;
+  return `${mins}:${String(rem).padStart(2, '0')}`;
+}
 
 export function normalizeTextForMatch(input: string): string {
   return input
@@ -383,6 +427,9 @@ export type ClientMessage =
   | { type: 'host:set_preset'; presetId: SessionPresetId }
   | { type: 'host:set_trivia_count'; count: number }
   | { type: 'host:set_drawing_count'; count: number }
+  | { type: 'host:set_trivia_duration'; seconds: number }
+  | { type: 'host:set_drawing_duration'; seconds: number }
+  | { type: 'host:set_drawing_guess_duration'; seconds: number }
   | { type: 'host:toggle_lock'; isLocked: boolean }
   | { type: 'host:toggle_phone_questions'; showQuestionOnPhones: boolean }
   | { type: 'host:reassign_drawer' }

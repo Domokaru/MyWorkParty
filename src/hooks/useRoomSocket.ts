@@ -18,17 +18,27 @@ import { db, handleFirestoreError, OperationType } from '../firebase';
 import { useFirebaseAuth } from '../contexts/FirebaseAuthContext';
 import {
   BRUSH_SIZES,
+  DEFAULT_DRAWING_DURATION_SEC,
+  DEFAULT_DRAWING_GUESS_DURATION_SEC,
   DEFAULT_DRAWING_ROUND_COUNT,
+  DEFAULT_TRIVIA_DURATION_SEC,
   DEFAULT_TRIVIA_ROUND_COUNT,
   DRAWING_COLORS,
   FASTEST_TRIVIA_BONUS,
   HOST_JOIN_CODE,
+  MAX_DRAWING_DURATION_SEC,
+  MAX_DRAWING_GUESS_DURATION_SEC,
   MAX_DRAWING_ROUND_COUNT,
+  MAX_TRIVIA_DURATION_SEC,
   MAX_TRIVIA_ROUND_COUNT,
+  MIN_DRAWING_DURATION_SEC,
+  MIN_DRAWING_GUESS_DURATION_SEC,
   MIN_DRAWING_ROUND_COUNT,
+  MIN_TRIVIA_DURATION_SEC,
   MIN_TRIVIA_ROUND_COUNT,
-  PHASE_TIMERS_MS,
   ROOM_CODE,
+  TIMER_INCREMENT_SEC,
+  canAdjustTimersInPhase,
   computeDrawingRoundBreakdown,
   type ClientMessage,
   type DrawingPrompt,
@@ -70,6 +80,9 @@ interface FirestoreRoomDoc {
   currentQuestionId: string;
   triviaRoundCount?: number;
   drawingRoundCount?: number;
+  triviaDurationSec?: number;
+  drawingDurationSec?: number;
+  drawingGuessDurationSec?: number;
   sessionQuestionIds?: string[];
   currentQuestionIndex?: number;
   presetId: SessionPresetId;
@@ -136,6 +149,44 @@ function clampTriviaCount(raw: number | undefined | null): number {
 function clampDrawingCount(raw: number | undefined | null): number {
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return DEFAULT_DRAWING_ROUND_COUNT;
   return Math.max(MIN_DRAWING_ROUND_COUNT, Math.min(MAX_DRAWING_ROUND_COUNT, Math.round(raw)));
+}
+
+function clampSteppedDuration(
+  raw: number | undefined | null,
+  minSec: number,
+  maxSec: number,
+  defaultSec: number
+): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return defaultSec;
+  const snapped = Math.round(raw / TIMER_INCREMENT_SEC) * TIMER_INCREMENT_SEC;
+  return Math.max(minSec, Math.min(maxSec, snapped));
+}
+
+function clampTriviaDurationSec(raw: number | undefined | null): number {
+  return clampSteppedDuration(
+    raw,
+    MIN_TRIVIA_DURATION_SEC,
+    MAX_TRIVIA_DURATION_SEC,
+    DEFAULT_TRIVIA_DURATION_SEC
+  );
+}
+
+function clampDrawingDurationSec(raw: number | undefined | null): number {
+  return clampSteppedDuration(
+    raw,
+    MIN_DRAWING_DURATION_SEC,
+    MAX_DRAWING_DURATION_SEC,
+    DEFAULT_DRAWING_DURATION_SEC
+  );
+}
+
+function clampDrawingGuessDurationSec(raw: number | undefined | null): number {
+  return clampSteppedDuration(
+    raw,
+    MIN_DRAWING_GUESS_DURATION_SEC,
+    MAX_DRAWING_GUESS_DURATION_SEC,
+    DEFAULT_DRAWING_GUESS_DURATION_SEC
+  );
 }
 
 function readStoredIdList(key: string): string[] {
@@ -566,6 +617,9 @@ export function useRoomSocket(mode: 'host' | 'player' | 'presenter'): RoomSocket
             currentQuestionId: '',
             triviaRoundCount: DEFAULT_TRIVIA_ROUND_COUNT,
             drawingRoundCount: DEFAULT_DRAWING_ROUND_COUNT,
+            triviaDurationSec: DEFAULT_TRIVIA_DURATION_SEC,
+            drawingDurationSec: DEFAULT_DRAWING_DURATION_SEC,
+            drawingGuessDurationSec: DEFAULT_DRAWING_GUESS_DURATION_SEC,
             sessionQuestionIds: [],
             currentQuestionIndex: 0,
             presetId: 'classic',
@@ -588,6 +642,9 @@ export function useRoomSocket(mode: 'host' | 'player' | 'presenter'): RoomSocket
           const needsBackfill =
             typeof data.triviaRoundCount !== 'number' ||
             typeof data.drawingRoundCount !== 'number' ||
+            typeof data.triviaDurationSec !== 'number' ||
+            typeof data.drawingDurationSec !== 'number' ||
+            typeof data.drawingGuessDurationSec !== 'number' ||
             !Array.isArray(data.sessionQuestionIds) ||
             typeof data.currentQuestionIndex !== 'number' ||
             typeof data.showQuestionOnPhones !== 'boolean';
@@ -598,6 +655,9 @@ export function useRoomSocket(mode: 'host' | 'player' | 'presenter'): RoomSocket
               hostJoinCode: HOST_JOIN_CODE,
               triviaRoundCount: clampTriviaCount(data.triviaRoundCount),
               drawingRoundCount: clampDrawingCount(data.drawingRoundCount),
+              triviaDurationSec: clampTriviaDurationSec(data.triviaDurationSec),
+              drawingDurationSec: clampDrawingDurationSec(data.drawingDurationSec),
+              drawingGuessDurationSec: clampDrawingGuessDurationSec(data.drawingGuessDurationSec),
               sessionQuestionIds: Array.isArray(data.sessionQuestionIds)
                 ? data.sessionQuestionIds
                 : [],
@@ -872,6 +932,9 @@ export function useRoomSocket(mode: 'host' | 'player' | 'presenter'): RoomSocket
             currentQuestionId: null,
             triviaRoundCount: DEFAULT_TRIVIA_ROUND_COUNT,
             drawingRoundCount: DEFAULT_DRAWING_ROUND_COUNT,
+            triviaDurationSec: DEFAULT_TRIVIA_DURATION_SEC,
+            drawingDurationSec: DEFAULT_DRAWING_DURATION_SEC,
+            drawingGuessDurationSec: DEFAULT_DRAWING_GUESS_DURATION_SEC,
             sessionQuestionIds: [],
             currentQuestionIndex: 0,
             presetId: 'classic',
@@ -928,6 +991,9 @@ export function useRoomSocket(mode: 'host' | 'player' | 'presenter'): RoomSocket
         currentQuestionId: roomDoc.currentQuestionId || null,
         triviaRoundCount: clampTriviaCount(roomDoc.triviaRoundCount),
         drawingRoundCount: clampDrawingCount(roomDoc.drawingRoundCount),
+        triviaDurationSec: clampTriviaDurationSec(roomDoc.triviaDurationSec),
+        drawingDurationSec: clampDrawingDurationSec(roomDoc.drawingDurationSec),
+        drawingGuessDurationSec: clampDrawingGuessDurationSec(roomDoc.drawingGuessDurationSec),
         sessionQuestionIds: Array.isArray(roomDoc.sessionQuestionIds)
           ? roomDoc.sessionQuestionIds
           : [],
@@ -1039,7 +1105,8 @@ export function useRoomSocket(mode: 'host' | 'player' | 'presenter'): RoomSocket
           sessionQuestionIds,
           currentQuestionIndex: nextQuestionIndex,
           activeDrawerId: '',
-          timerEndsAt: Date.now() + PHASE_TIMERS_MS.TRIVIA_QUESTION,
+          timerEndsAt:
+            Date.now() + clampTriviaDurationSec(roomDocRef.current?.triviaDurationSec) * 1000,
           gamePlan: plan,
           drawnPlayerIds,
           canvasPrompt: '',
@@ -1122,7 +1189,8 @@ export function useRoomSocket(mode: 'host' | 'player' | 'presenter'): RoomSocket
           sessionQuestionIds,
           activeDrawerId: pickedDrawer,
           eligibleGuesserIds: [],
-          timerEndsAt: Date.now() + PHASE_TIMERS_MS.DRAWING,
+          timerEndsAt:
+            Date.now() + clampDrawingDurationSec(roomDocRef.current?.drawingDurationSec) * 1000,
           gamePlan: plan,
           drawnPlayerIds: nextDrawnIds,
           canvasPrompt: '',
@@ -1201,11 +1269,14 @@ export function useRoomSocket(mode: 'host' | 'player' | 'presenter'): RoomSocket
         .filter((p) => p.id !== currentRoom.activeDrawerId && p.connected)
         .map((p) => p.id);
 
+      const guessDurationMs =
+        clampDrawingGuessDurationSec(currentRoom.drawingGuessDurationSec) * 1000;
+
       await updateDoc(doc(db, 'rooms', ROOM_CODE), {
         phase: 'DRAWING_GUESS',
         canvasIsComplete: true,
         eligibleGuesserIds: eligibleIds,
-        timerEndsAt: Date.now() + PHASE_TIMERS_MS.DRAWING_GUESS,
+        timerEndsAt: Date.now() + guessDurationMs,
         phaseChangedAt: Date.now(),
         updatedAt: serverTimestamp(),
       });
@@ -1246,6 +1317,9 @@ export function useRoomSocket(mode: 'host' | 'player' | 'presenter'): RoomSocket
           currentQuestionId: null,
           triviaRoundCount: clampTriviaCount(currentRoom.triviaRoundCount),
           drawingRoundCount: clampDrawingCount(currentRoom.drawingRoundCount),
+          triviaDurationSec: clampTriviaDurationSec(currentRoom.triviaDurationSec),
+          drawingDurationSec: clampDrawingDurationSec(currentRoom.drawingDurationSec),
+          drawingGuessDurationSec: clampDrawingGuessDurationSec(currentRoom.drawingGuessDurationSec),
           sessionQuestionIds: currentRoom.sessionQuestionIds ?? [],
           currentQuestionIndex: currentRoom.currentQuestionIndex ?? 0,
           presetId: currentRoom.presetId,
@@ -1395,6 +1469,33 @@ export function useRoomSocket(mode: 'host' | 'player' | 'presenter'): RoomSocket
             return;
           }
 
+          case 'host:set_trivia_duration': {
+            if (!currentRoom || !canAdjustTimersInPhase(currentRoom.phase)) return;
+            await updateDoc(doc(db, 'rooms', ROOM_CODE), {
+              triviaDurationSec: clampTriviaDurationSec(msg.seconds),
+              updatedAt: serverTimestamp(),
+            });
+            return;
+          }
+
+          case 'host:set_drawing_duration': {
+            if (!currentRoom || !canAdjustTimersInPhase(currentRoom.phase)) return;
+            await updateDoc(doc(db, 'rooms', ROOM_CODE), {
+              drawingDurationSec: clampDrawingDurationSec(msg.seconds),
+              updatedAt: serverTimestamp(),
+            });
+            return;
+          }
+
+          case 'host:set_drawing_guess_duration': {
+            if (!currentRoom || !canAdjustTimersInPhase(currentRoom.phase)) return;
+            await updateDoc(doc(db, 'rooms', ROOM_CODE), {
+              drawingGuessDurationSec: clampDrawingGuessDurationSec(msg.seconds),
+              updatedAt: serverTimestamp(),
+            });
+            return;
+          }
+
           case 'host:toggle_lock': {
             if (!currentRoom) return;
             await updateDoc(doc(db, 'rooms', ROOM_CODE), {
@@ -1465,7 +1566,7 @@ export function useRoomSocket(mode: 'host' | 'player' | 'presenter'): RoomSocket
             batch.update(doc(db, 'rooms', ROOM_CODE), {
               activeDrawerId: picked.id,
               drawnPlayerIds: nextDrawnIds,
-              timerEndsAt: Date.now() + PHASE_TIMERS_MS.DRAWING,
+              timerEndsAt: Date.now() + clampDrawingDurationSec(currentRoom.drawingDurationSec) * 1000,
               phaseChangedAt: Date.now(),
               updatedAt: serverTimestamp(),
             });
@@ -1522,7 +1623,8 @@ export function useRoomSocket(mode: 'host' | 'player' | 'presenter'): RoomSocket
                 batch.update(doc(db, 'rooms', ROOM_CODE), {
                   activeDrawerId: picked.id,
                   drawnPlayerIds: nextDrawnIds,
-                  timerEndsAt: Date.now() + PHASE_TIMERS_MS.DRAWING,
+                  timerEndsAt:
+                    Date.now() + clampDrawingDurationSec(currentRoom.drawingDurationSec) * 1000,
                   phaseChangedAt: Date.now(),
                   updatedAt: serverTimestamp(),
                 });
@@ -1699,6 +1801,11 @@ export function useRoomSocket(mode: 'host' | 'player' | 'presenter'): RoomSocket
                 currentQuestionId: null,
                 triviaRoundCount: clampTriviaCount(currentRoom.triviaRoundCount),
                 drawingRoundCount: clampDrawingCount(currentRoom.drawingRoundCount),
+                triviaDurationSec: clampTriviaDurationSec(currentRoom.triviaDurationSec),
+                drawingDurationSec: clampDrawingDurationSec(currentRoom.drawingDurationSec),
+                drawingGuessDurationSec: clampDrawingGuessDurationSec(
+                  currentRoom.drawingGuessDurationSec
+                ),
                 sessionQuestionIds: currentRoom.sessionQuestionIds ?? [],
                 currentQuestionIndex: currentRoom.currentQuestionIndex ?? 0,
                 presetId: currentRoom.presetId,
@@ -1834,6 +1941,9 @@ export function useRoomSocket(mode: 'host' | 'player' | 'presenter'): RoomSocket
                 currentQuestionId: '',
                 triviaRoundCount: DEFAULT_TRIVIA_ROUND_COUNT,
                 drawingRoundCount: DEFAULT_DRAWING_ROUND_COUNT,
+                triviaDurationSec: DEFAULT_TRIVIA_DURATION_SEC,
+                drawingDurationSec: DEFAULT_DRAWING_DURATION_SEC,
+                drawingGuessDurationSec: DEFAULT_DRAWING_GUESS_DURATION_SEC,
                 sessionQuestionIds: [],
                 currentQuestionIndex: 0,
                 presetId: 'classic',

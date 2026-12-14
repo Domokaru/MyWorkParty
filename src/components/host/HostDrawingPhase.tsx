@@ -1,7 +1,7 @@
 import { Check, Clock, Palette, Star, Users, X } from 'lucide-react';
 import {
-  PHASE_TIMERS_MS,
   computeDrawingRoundBreakdown,
+  formatCountdown,
   formatScore,
   isPlayerGuessCorrect,
   type RoomUSAA,
@@ -27,7 +27,9 @@ export function HostDrawingPhase({
   const isGuessing = phase === 'DRAWING_GUESS';
   const isReveal = phase === 'DRAWING_REVEAL';
 
-  const durationMs = isDrawing ? PHASE_TIMERS_MS.DRAWING : PHASE_TIMERS_MS.DRAWING_GUESS;
+  const durationMs = isDrawing
+    ? room.state.drawingDurationSec * 1000
+    : room.state.drawingGuessDurationSec * 1000;
   const { secondsLeft, progress, isUrgent } = useSyncedCountdown(
     room.state.timerEndsAt,
     durationMs,
@@ -92,7 +94,7 @@ export function HostDrawingPhase({
                 }`}
               >
                 <Clock size={15} />
-                {secondsLeft}s
+                {formatCountdown(secondsLeft)}
               </span>
             </div>
             <div className="h-3 w-full overflow-hidden rounded-full bg-[#0B132B]/85 ring-1 ring-[#72EFDD]/25 mobile-landscape:h-1.5">
@@ -149,7 +151,7 @@ export function HostDrawingPhase({
                 What did {drawer?.name ?? 'the artist'} draw?
               </h2>
               <p className="mt-2 text-sm text-[#F8FAFC]/75">
-                Type your best guess on your phone before the 30-second frost timer runs out.
+                Type your best guess on your phone before the frost timer runs out.
               </p>
 
               <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-b border-[#F8FAFC]/10 pb-3 text-sm">

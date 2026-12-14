@@ -1,8 +1,8 @@
 import { CheckCircle2, Clock, Sparkles, Users, Zap } from 'lucide-react';
 import {
   FASTEST_TRIVIA_BONUS,
-  PHASE_TIMERS_MS,
   TRIVIA_OPTION_META,
+  formatCountdown,
   type RoomUSAA,
   type TriviaOptionKey,
   type TriviaQuestion,
@@ -22,7 +22,7 @@ export function HostTriviaPhase({ room, question, serverOffsetMs }: HostTriviaPh
   const isReveal = room.state.phase === 'TRIVIA_REVEAL';
   const { secondsLeft, progress, isUrgent } = useSyncedCountdown(
     room.state.timerEndsAt,
-    PHASE_TIMERS_MS.TRIVIA_QUESTION,
+    room.state.triviaDurationSec * 1000,
     serverOffsetMs
   );
 
@@ -89,7 +89,7 @@ export function HostTriviaPhase({ room, question, serverOffsetMs }: HostTriviaPh
                 }`}
               >
                 <Clock size={20} className="mobile-landscape:h-4 mobile-landscape:w-4" />
-                <span>{secondsLeft}s</span>
+                <span>{formatCountdown(secondsLeft)}</span>
               </div>
             )}
           </div>

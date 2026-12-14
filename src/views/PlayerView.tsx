@@ -15,14 +15,17 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  DEFAULT_DRAWING_DURATION_SEC,
+  DEFAULT_DRAWING_GUESS_DURATION_SEC,
+  DEFAULT_TRIVIA_DURATION_SEC,
   FASTEST_TRIVIA_BONUS,
   HOST_JOIN_CODE,
-  PHASE_TIMERS_MS,
   PRESENTER_JOIN_CODE,
   ROOM_CODE,
   TRIVIA_OPTION_META,
   computeDrawingRoundBreakdown,
   computeRankedStandings,
+  formatCountdown,
   formatScore,
   isPlayerGuessCorrect,
   type TriviaOptionKey,
@@ -81,10 +84,10 @@ export function PlayerView({
 
   const activeTimerMs =
     phase === 'TRIVIA_QUESTION'
-      ? PHASE_TIMERS_MS.TRIVIA_QUESTION
+      ? (room?.state.triviaDurationSec ?? DEFAULT_TRIVIA_DURATION_SEC) * 1000
       : phase === 'DRAWING'
-        ? PHASE_TIMERS_MS.DRAWING
-        : PHASE_TIMERS_MS.DRAWING_GUESS;
+        ? (room?.state.drawingDurationSec ?? DEFAULT_DRAWING_DURATION_SEC) * 1000
+        : (room?.state.drawingGuessDurationSec ?? DEFAULT_DRAWING_GUESS_DURATION_SEC) * 1000;
 
   const { secondsLeft, progress, isUrgent } = useSyncedCountdown(
     room?.state.timerEndsAt ?? 0,
@@ -386,8 +389,14 @@ export function PlayerView({
       if (isActiveDrawer) {
         return (
           <div className="shrink-0 bg-[#F4C430] px-4 py-2.5 text-center text-[#0B132B] shadow-md">
-            <p className="truncate text-sm font-extrabold tracking-tight">
-              YOUR TURN TO DRAW: {room?.canvas.prompt || '...'}
+            <p className="text-[11px] font-extrabold tracking-wider text-[#0B132B]/75 uppercase">
+              Your Turn to Draw
+            </p>
+            <p
+              data-testid="drawer-prompt"
+              className="font-display mt-0.5 text-2xl font-black leading-tight tracking-tight text-[#0B132B] sm:text-3xl"
+            >
+              {room?.canvas.prompt || '...'}
             </p>
           </div>
         );
@@ -488,7 +497,7 @@ export function PlayerView({
                   }`}
                 >
                   <Clock size={14} />
-                  {secondsLeft}s
+                  {formatCountdown(secondsLeft)}
                 </span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-[#0B132B]">
@@ -638,7 +647,7 @@ export function PlayerView({
                 </p>
                 <div className="mt-6 flex items-center gap-2 font-mono text-lg font-bold tabular-nums text-[#F4C430]">
                   <Clock size={18} />
-                  <span>{secondsLeft}s remaining</span>
+                  <span>{formatCountdown(secondsLeft)} remaining</span>
                 </div>
               </div>
             )}
@@ -661,7 +670,7 @@ export function PlayerView({
                   <span className="font-semibold text-[#F4C430]">{room.canvas.prompt}</span>.
                 </p>
                 <p className="mt-5 font-mono text-lg font-bold tabular-nums text-[#72EFDD]">
-                  {secondsLeft}s left to guess
+                  {formatCountdown(secondsLeft)} left to guess
                 </p>
               </div>
             ) : me?.currentGuess !== null ? (
@@ -688,7 +697,7 @@ export function PlayerView({
                       }`}
                     >
                       <Clock size={14} />
-                      {secondsLeft}s
+                      {formatCountdown(secondsLeft)}
                     </span>
                   </div>
                   <div className="mb-6 h-2 w-full overflow-hidden rounded-full bg-[#0B132B]">

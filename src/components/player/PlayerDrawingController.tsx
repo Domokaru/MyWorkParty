@@ -3,7 +3,7 @@ import { Check, Clock, Eraser, Trash2, Undo2 } from 'lucide-react';
 import {
   BRUSH_SIZES,
   DRAWING_COLORS,
-  PHASE_TIMERS_MS,
+  formatCountdown,
   type Point,
   type RoomUSAA,
 } from '../../shared/gameTypes';
@@ -36,7 +36,7 @@ export function PlayerDrawingController({
 
   const { secondsLeft, progress, isUrgent } = useSyncedCountdown(
     room.state.timerEndsAt,
-    PHASE_TIMERS_MS.DRAWING,
+    room.state.drawingDurationSec * 1000,
     serverOffsetMs
   );
 
@@ -44,7 +44,7 @@ export function PlayerDrawingController({
 
   return (
     <div className="flex flex-1 flex-col justify-between overflow-hidden px-3 pb-3 pt-2">
-      {/* Frost/Icicle 60-Second Progress Bar */}
+      {/* Frost/Icicle Drawing Progress Bar */}
       <div className="mb-2 flex items-center gap-2.5">
         <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#132238] ring-1 ring-[#72EFDD]/25">
           <div
@@ -63,7 +63,7 @@ export function PlayerDrawingController({
           }`}
         >
           <Clock size={14} />
-          {secondsLeft}s
+          {formatCountdown(secondsLeft)}
         </span>
       </div>
 

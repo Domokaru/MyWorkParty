@@ -10,8 +10,13 @@ const projectId = hasEnvFirebaseConfig
   ? import.meta.env.VITE_FIREBASE_PROJECT_ID
   : defaultFirebaseConfig.projectId;
 
+const rawEnvDbId = (import.meta.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID || '').trim();
 const firestoreDatabaseId = hasEnvFirebaseConfig
-  ? import.meta.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID || '(default)'
+  ? rawEnvDbId && rawEnvDbId !== 'default'
+    ? rawEnvDbId
+    : projectId === defaultFirebaseConfig.projectId && defaultFirebaseConfig.firestoreDatabaseId
+      ? defaultFirebaseConfig.firestoreDatabaseId
+      : '(default)'
   : defaultFirebaseConfig.firestoreDatabaseId || '(default)';
 
 export const firebaseConfig: FirebaseOptions = hasEnvFirebaseConfig

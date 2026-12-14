@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { LogOut, Maximize2, Minimize2, Snowflake, Volume2, VolumeX } from 'lucide-react';
-import { PHASE_TIMERS_MS } from '../shared/gameTypes';
+import {
+  DEFAULT_DRAWING_DURATION_SEC,
+  DEFAULT_DRAWING_GUESS_DURATION_SEC,
+  DEFAULT_TRIVIA_DURATION_SEC,
+} from '../shared/gameTypes';
 import { useRoomSocket, useSyncedCountdown } from '../hooks/useRoomSocket';
 import {
   AmbientSnowCanvas,
@@ -32,10 +36,10 @@ export function PresenterView({ onExitToLogin }: PresenterViewProps) {
 
   const activeDurationMs =
     phase === 'TRIVIA_QUESTION'
-      ? PHASE_TIMERS_MS.TRIVIA_QUESTION
+      ? (room?.state.triviaDurationSec ?? DEFAULT_TRIVIA_DURATION_SEC) * 1000
       : phase === 'DRAWING'
-        ? PHASE_TIMERS_MS.DRAWING
-        : PHASE_TIMERS_MS.DRAWING_GUESS;
+        ? (room?.state.drawingDurationSec ?? DEFAULT_DRAWING_DURATION_SEC) * 1000
+        : (room?.state.drawingGuessDurationSec ?? DEFAULT_DRAWING_GUESS_DURATION_SEC) * 1000;
 
   const { secondsLeft } = useSyncedCountdown(
     room?.state.timerEndsAt ?? 0,

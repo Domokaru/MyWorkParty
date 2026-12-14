@@ -69,6 +69,18 @@
           "type": "number",
           "description": "Number of drawing rounds to play per game session (1 to 15, default 5)."
         },
+        "triviaDurationSec": {
+          "type": "number",
+          "description": "Time limit in seconds for each trivia question (60 to 240 in 30s steps, default 60)."
+        },
+        "drawingDurationSec": {
+          "type": "number",
+          "description": "Time limit in seconds for each drawing phase (60 to 300 in 30s steps, default 90)."
+        },
+        "drawingGuessDurationSec": {
+          "type": "number",
+          "description": "Time limit in seconds for guessing after drawing completes (0 to 120 in 30s steps, default 60)."
+        },
         "sessionQuestionIds": {
           "type": "array",
           "description": "Bounded ordered list (max 50) of Fisher-Yates shuffled trivia question IDs for the active session."

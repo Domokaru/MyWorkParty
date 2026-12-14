@@ -99,7 +99,9 @@ service cloud.firestore {
         data.keys().hasOnly([
           'roomCode', 'hostUid', 'hostJoinCode', 'phase', 'isLocked',
           'currentRoundIndex', 'timerEndsAt', 'activeDrawerId', 'currentQuestionId',
-          'triviaRoundCount', 'drawingRoundCount', 'sessionQuestionIds', 'currentQuestionIndex',
+          'triviaRoundCount', 'drawingRoundCount',
+          'triviaDurationSec', 'drawingDurationSec', 'drawingGuessDurationSec',
+          'sessionQuestionIds', 'currentQuestionIndex',
           'presetId', 'gamePlan', 'drawnPlayerIds', 'eligibleGuesserIds',
           'roundBaseScores', 'canvasPrompt', 'canvasAliases', 'canvasIsComplete',
           'phaseChangedAt', 'showQuestionOnPhones', 'fastestTriviaPlayerId',
@@ -116,6 +118,9 @@ service cloud.firestore {
         data.currentQuestionId is string && data.currentQuestionId.size() <= 64 &&
         (!('triviaRoundCount' in data) || (data.triviaRoundCount is number && data.triviaRoundCount >= 1 && data.triviaRoundCount <= 50)) &&
         (!('drawingRoundCount' in data) || (data.drawingRoundCount is number && data.drawingRoundCount >= 1 && data.drawingRoundCount <= 15)) &&
+        (!('triviaDurationSec' in data) || (data.triviaDurationSec is number && data.triviaDurationSec >= 60 && data.triviaDurationSec <= 240)) &&
+        (!('drawingDurationSec' in data) || (data.drawingDurationSec is number && data.drawingDurationSec >= 60 && data.drawingDurationSec <= 300)) &&
+        (!('drawingGuessDurationSec' in data) || (data.drawingGuessDurationSec is number && data.drawingGuessDurationSec >= 0 && data.drawingGuessDurationSec <= 120)) &&
         (!('sessionQuestionIds' in data) || isValidBoundedStringList(data.sessionQuestionIds, 50)) &&
         (!('currentQuestionIndex' in data) || (data.currentQuestionIndex is number && data.currentQuestionIndex >= 0 && data.currentQuestionIndex <= 50)) &&
         (!('showQuestionOnPhones' in data) || data.showQuestionOnPhones is bool) &&
@@ -258,7 +263,9 @@ service cloud.firestore {
           (incoming().hostJoinCode == 'USAA123' && incoming().diff(existing()).affectedKeys().hasOnly([
             'hostUid', 'hostJoinCode', 'phase', 'isLocked', 'currentRoundIndex',
             'timerEndsAt', 'activeDrawerId', 'currentQuestionId',
-            'triviaRoundCount', 'drawingRoundCount', 'sessionQuestionIds', 'currentQuestionIndex',
+            'triviaRoundCount', 'drawingRoundCount',
+            'triviaDurationSec', 'drawingDurationSec', 'drawingGuessDurationSec',
+            'sessionQuestionIds', 'currentQuestionIndex',
             'presetId', 'gamePlan', 'drawnPlayerIds', 'eligibleGuesserIds', 'roundBaseScores',
             'canvasPrompt', 'canvasAliases', 'canvasIsComplete', 'phaseChangedAt',
             'showQuestionOnPhones', 'fastestTriviaPlayerId', 'updatedAt'

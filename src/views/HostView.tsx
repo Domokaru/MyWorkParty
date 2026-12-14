@@ -22,12 +22,24 @@ import {
   X,
 } from 'lucide-react';
 import {
+  DEFAULT_DRAWING_DURATION_SEC,
+  DEFAULT_DRAWING_GUESS_DURATION_SEC,
+  DEFAULT_TRIVIA_DURATION_SEC,
+  MAX_DRAWING_DURATION_SEC,
+  MAX_DRAWING_GUESS_DURATION_SEC,
   MAX_DRAWING_ROUND_COUNT,
+  MAX_TRIVIA_DURATION_SEC,
   MAX_TRIVIA_ROUND_COUNT,
+  MIN_DRAWING_DURATION_SEC,
+  MIN_DRAWING_GUESS_DURATION_SEC,
   MIN_DRAWING_ROUND_COUNT,
+  MIN_TRIVIA_DURATION_SEC,
   MIN_TRIVIA_ROUND_COUNT,
-  PHASE_TIMERS_MS,
+  TIMER_INCREMENT_SEC,
+  canAdjustTimersInPhase,
   computeDrawingRoundBreakdown,
+  formatCountdown,
+  formatDurationSetting,
   formatScore,
   isPlayerGuessCorrect,
 } from '../shared/gameTypes';
@@ -75,10 +87,10 @@ export function HostView({ onExitToLogin }: HostViewProps) {
 
   const activeDurationMs =
     phase === 'TRIVIA_QUESTION'
-      ? PHASE_TIMERS_MS.TRIVIA_QUESTION
+      ? (room?.state.triviaDurationSec ?? DEFAULT_TRIVIA_DURATION_SEC) * 1000
       : phase === 'DRAWING'
-        ? PHASE_TIMERS_MS.DRAWING
-        : PHASE_TIMERS_MS.DRAWING_GUESS;
+        ? (room?.state.drawingDurationSec ?? DEFAULT_DRAWING_DURATION_SEC) * 1000
+        : (room?.state.drawingGuessDurationSec ?? DEFAULT_DRAWING_GUESS_DURATION_SEC) * 1000;
 
   const { secondsLeft, isUrgent } = useSyncedCountdown(
     room?.state.timerEndsAt ?? 0,
@@ -174,6 +186,255 @@ export function HostView({ onExitToLogin }: HostViewProps) {
   const freshTriviaRemaining = Math.max(0, (triviaBankCount || 50) - usedQuestionCount);
   const totalDrawings = drawingBankCount || 25;
   const freshDrawingsRemaining = Math.max(0, totalDrawings - usedDrawingCount);
+  const triviaDurationSec = Math.min(
+    MAX_TRIVIA_DURATION_SEC,
+    Math.max(MIN_TRIVIA_DURATION_SEC, room.state.triviaDurationSec)
+  );
+  const drawingDurationSec = Math.min(
+    MAX_DRAWING_DURATION_SEC,
+    Math.max(MIN_DRAWING_DURATION_SEC, room.state.drawingDurationSec)
+  );
+  const drawingGuessDurationSec = Math.min(
+    MAX_DRAWING_GUESS_DURATION_SEC,
+    Math.max(MIN_DRAWING_GUESS_DURATION_SEC, room.state.drawingGuessDurationSec)
+  );
+  const canAdjustTimers = canAdjustTimersInPhase(phase);
+
+  const renderRoundTimerControls = (showTopDivider: boolean) => (
+    <div className={`space-y-4 ${showTopDivider ? 'border-t border-[#F8FAFC]/10 pt-4' : ''}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-2 font-semibold text-[#72EFDD]">
+          <Clock size={14} />
+          <span>Round Timers</span>
+        </div>
+        {phase !== 'LOBBY' && (
+          <span
+            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+              canAdjustTimers
+                ? 'border border-[#72EFDD]/35 bg-[#72EFDD]/10 text-[#72EFDD]'
+                : 'border border-[#F4C430]/35 bg-[#F4C430]/10 text-[#F4C430]'
+            }`}
+          >
+            {!canAdjustTimers && <Lock size={11} />}
+            {canAdjustTimers ? 'Applies to next round' : 'Locked during active round'}
+          </span>
+        )}
+      </div>
+
+      <div className={`space-y-4 ${!canAdjustTimers ? 'opacity-55' : ''}`}>
+        {/* Question Answer Time (1m to 4m, 30s increments, default 1m) */}
+        <div>
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <label htmlFor="gm-trivia-duration" className="font-semibold text-[#F8FAFC]">
+              Question Answer Time
+            </label>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  sendMessage({
+                    type: 'host:set_trivia_duration',
+                    seconds: Math.max(
+                      MIN_TRIVIA_DURATION_SEC,
+                      triviaDurationSec - TIMER_INCREMENT_SEC
+                    ),
+                  })
+                }
+                disabled={!canAdjustTimers || triviaDurationSec <= MIN_TRIVIA_DURATION_SEC}
+                aria-label="Decrease question answer time"
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#F8FAFC]/15 bg-[#132238] text-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <Minus size={13} />
+              </button>
+              <span className="min-w-[4.75rem] text-center font-mono text-sm font-bold tabular-nums text-[#F4C430]">
+                {formatDurationSetting(triviaDurationSec)}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  sendMessage({
+                    type: 'host:set_trivia_duration',
+                    seconds: Math.min(
+                      MAX_TRIVIA_DURATION_SEC,
+                      triviaDurationSec + TIMER_INCREMENT_SEC
+                    ),
+                  })
+                }
+                disabled={!canAdjustTimers || triviaDurationSec >= MAX_TRIVIA_DURATION_SEC}
+                aria-label="Increase question answer time"
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#F8FAFC]/15 bg-[#132238] text-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <Plus size={13} />
+              </button>
+            </div>
+          </div>
+          <input
+            id="gm-trivia-duration"
+            type="range"
+            min={MIN_TRIVIA_DURATION_SEC}
+            max={MAX_TRIVIA_DURATION_SEC}
+            step={TIMER_INCREMENT_SEC}
+            value={triviaDurationSec}
+            disabled={!canAdjustTimers}
+            onChange={(e) =>
+              sendMessage({
+                type: 'host:set_trivia_duration',
+                seconds: Number(e.target.value),
+              })
+            }
+            className="mt-2 h-1.5 w-full cursor-pointer accent-[#F4C430] disabled:cursor-not-allowed"
+          />
+          <div className="mt-1 flex items-center justify-between text-[11px] text-[#F8FAFC]/55">
+            <span>1m</span>
+            <span>30s increments</span>
+            <span>4m</span>
+          </div>
+        </div>
+
+        {/* Drawing Time (1m to 5m, 30s increments, default 1m 30s) */}
+        <div>
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <label htmlFor="gm-drawing-duration" className="font-semibold text-[#F8FAFC]">
+              Drawing Time
+            </label>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  sendMessage({
+                    type: 'host:set_drawing_duration',
+                    seconds: Math.max(
+                      MIN_DRAWING_DURATION_SEC,
+                      drawingDurationSec - TIMER_INCREMENT_SEC
+                    ),
+                  })
+                }
+                disabled={!canAdjustTimers || drawingDurationSec <= MIN_DRAWING_DURATION_SEC}
+                aria-label="Decrease drawing time"
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#F8FAFC]/15 bg-[#132238] text-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <Minus size={13} />
+              </button>
+              <span className="min-w-[4.75rem] text-center font-mono text-sm font-bold tabular-nums text-[#72EFDD]">
+                {formatDurationSetting(drawingDurationSec)}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  sendMessage({
+                    type: 'host:set_drawing_duration',
+                    seconds: Math.min(
+                      MAX_DRAWING_DURATION_SEC,
+                      drawingDurationSec + TIMER_INCREMENT_SEC
+                    ),
+                  })
+                }
+                disabled={!canAdjustTimers || drawingDurationSec >= MAX_DRAWING_DURATION_SEC}
+                aria-label="Increase drawing time"
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#F8FAFC]/15 bg-[#132238] text-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <Plus size={13} />
+              </button>
+            </div>
+          </div>
+          <input
+            id="gm-drawing-duration"
+            type="range"
+            min={MIN_DRAWING_DURATION_SEC}
+            max={MAX_DRAWING_DURATION_SEC}
+            step={TIMER_INCREMENT_SEC}
+            value={drawingDurationSec}
+            disabled={!canAdjustTimers}
+            onChange={(e) =>
+              sendMessage({
+                type: 'host:set_drawing_duration',
+                seconds: Number(e.target.value),
+              })
+            }
+            className="mt-2 h-1.5 w-full cursor-pointer accent-[#72EFDD] disabled:cursor-not-allowed"
+          />
+          <div className="mt-1 flex items-center justify-between text-[11px] text-[#F8FAFC]/55">
+            <span>1m</span>
+            <span>30s increments</span>
+            <span>5m</span>
+          </div>
+        </div>
+
+        {/* Drawing Guess Time (0s to 2m, 30s increments, default 1m) */}
+        <div>
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <label htmlFor="gm-drawing-guess-duration" className="font-semibold text-[#F8FAFC]">
+              Drawing Guess Time
+            </label>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  sendMessage({
+                    type: 'host:set_drawing_guess_duration',
+                    seconds: Math.max(
+                      MIN_DRAWING_GUESS_DURATION_SEC,
+                      drawingGuessDurationSec - TIMER_INCREMENT_SEC
+                    ),
+                  })
+                }
+                disabled={
+                  !canAdjustTimers || drawingGuessDurationSec <= MIN_DRAWING_GUESS_DURATION_SEC
+                }
+                aria-label="Decrease drawing guess time"
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#F8FAFC]/15 bg-[#132238] text-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <Minus size={13} />
+              </button>
+              <span className="min-w-[4.75rem] text-center font-mono text-sm font-bold tabular-nums text-[#72EFDD]">
+                {formatDurationSetting(drawingGuessDurationSec)}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  sendMessage({
+                    type: 'host:set_drawing_guess_duration',
+                    seconds: Math.min(
+                      MAX_DRAWING_GUESS_DURATION_SEC,
+                      drawingGuessDurationSec + TIMER_INCREMENT_SEC
+                    ),
+                  })
+                }
+                disabled={
+                  !canAdjustTimers || drawingGuessDurationSec >= MAX_DRAWING_GUESS_DURATION_SEC
+                }
+                aria-label="Increase drawing guess time"
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#F8FAFC]/15 bg-[#132238] text-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <Plus size={13} />
+              </button>
+            </div>
+          </div>
+          <input
+            id="gm-drawing-guess-duration"
+            type="range"
+            min={MIN_DRAWING_GUESS_DURATION_SEC}
+            max={MAX_DRAWING_GUESS_DURATION_SEC}
+            step={TIMER_INCREMENT_SEC}
+            value={drawingGuessDurationSec}
+            disabled={!canAdjustTimers}
+            onChange={(e) =>
+              sendMessage({
+                type: 'host:set_drawing_guess_duration',
+                seconds: Number(e.target.value),
+              })
+            }
+            className="mt-2 h-1.5 w-full cursor-pointer accent-[#72EFDD] disabled:cursor-not-allowed"
+          />
+          <div className="mt-1 flex items-center justify-between text-[11px] text-[#F8FAFC]/55">
+            <span>0s (Skip)</span>
+            <span>Time after drawing finishes</span>
+            <span>2m</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <div className="min-h-[100dvh] w-full bg-gradient-to-b from-[#0B132B] via-[#0F1B35] to-[#132238] px-4 pb-8 pt-4 text-[#F8FAFC]">
@@ -321,7 +582,7 @@ export function HostView({ onExitToLogin }: HostViewProps) {
                   </span>
                   <span className={`inline-flex items-center gap-1 ${isUrgent ? 'text-[#E63946]' : 'text-[#F4C430]'}`}>
                     <Clock size={14} />
-                    {secondsLeft}s
+                    {formatCountdown(secondsLeft)}
                   </span>
                 </div>
               </div>
@@ -411,7 +672,7 @@ export function HostView({ onExitToLogin }: HostViewProps) {
                 </span>
                 <span className={`inline-flex items-center gap-1 font-mono font-bold tabular-nums ${isUrgent ? 'text-[#E63946]' : 'text-[#F4C430]'}`}>
                   <Clock size={14} />
-                  {secondsLeft}s
+                  {formatCountdown(secondsLeft)}
                 </span>
               </div>
 
@@ -456,7 +717,7 @@ export function HostView({ onExitToLogin }: HostViewProps) {
                   </span>
                   <span className={`inline-flex items-center gap-1 ${isUrgent ? 'text-[#E63946]' : 'text-[#F4C430]'}`}>
                     <Clock size={14} />
-                    {secondsLeft}s
+                    {formatCountdown(secondsLeft)}
                   </span>
                 </div>
               </div>
@@ -759,6 +1020,9 @@ export function HostView({ onExitToLogin }: HostViewProps) {
               </div>
             </div>
 
+            {/* Round Timers */}
+            {renderRoundTimerControls(true)}
+
             {/* Show Questions on Mobile Phones Toggle */}
             <div className="flex items-center justify-between gap-3 border-t border-[#F8FAFC]/10 pt-4">
               <div className="flex items-center gap-2.5">
@@ -793,6 +1057,13 @@ export function HostView({ onExitToLogin }: HostViewProps) {
                 />
               </button>
             </div>
+          </section>
+        )}
+
+        {/* In-Game Round Timers (Adjustable between questions/rounds, locked during active timers) */}
+        {phase !== 'LOBBY' && (
+          <section className="frost-panel rounded-2xl p-5">
+            {renderRoundTimerControls(false)}
           </section>
         )}
 
