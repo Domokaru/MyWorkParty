@@ -1,0 +1,170 @@
+@import "tailwindcss";
+
+@custom-variant mobile-landscape (@media (orientation: landscape) and (max-height: 540px) and (max-width: 1023px));
+@custom-variant mobile-portrait (@media (orientation: portrait) and (max-width: 767px));
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-winter-deep: #0B132B;
+  --color-winter-slate: #132238;
+  --color-holly: #E63946;
+  --color-evergreen: #1B7F5C;
+  --color-evergreen-bright: #2A9D8F;
+  --color-holiday-gold: #F4C430;
+  --color-frost-cyan: #72EFDD;
+  --color-snow: #F8FAFC;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    font-family: var(--font-sans);
+    background-color: #0B132B;
+    color: #F8FAFC;
+    letter-spacing: 0.01em;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+}
+
+.frost-panel {
+  background: linear-gradient(155deg, rgba(19, 34, 56, 0.82), rgba(11, 19, 43, 0.88));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(248, 250, 252, 0.14);
+  box-shadow: 0 20px 50px rgba(3, 8, 22, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.frost-panel-subtle {
+  background: rgba(19, 34, 56, 0.62);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(248, 250, 252, 0.11);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes holiday-twinkle {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes flurry-sweep {
+  0% {
+    opacity: 0;
+    transform: translate3d(-14%, 0, 0) scale(1.04);
+  }
+  28% {
+    opacity: 0.96;
+  }
+  60% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(14%, 0, 0) scale(1.02);
+  }
+}
+
+@keyframes flurry-particle-gust {
+  0% {
+    opacity: 0;
+    transform: translate3d(-12vw, -4vh, 0) rotate(0deg);
+  }
+  22% {
+    opacity: 0.95;
+  }
+  75% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(112vw, 18vh, 0) rotate(220deg);
+  }
+}
+
+@keyframes frost-shimmer {
+  0% {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  45% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.015);
+  }
+}
+
+@keyframes phase-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-twinkle {
+  animation: holiday-twinkle 3.2s ease-in-out infinite;
+}
+
+.animate-flurry-sweep {
+  animation: flurry-sweep 780ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-flurry-gust {
+  animation: flurry-particle-gust 760ms cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+}
+
+.animate-frost-shimmer {
+  animation: frost-shimmer 300ms ease-out forwards;
+}
+
+.animate-phase-enter {
+  animation: phase-enter 340ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-twinkle,
+  .animate-flurry-sweep,
+  .animate-flurry-gust,
+  .animate-frost-shimmer,
+  .animate-phase-enter {
+    animation: none !important;
+    transition: opacity 200ms ease-out !important;
+  }
+}
+
+.mobile-viewport {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.drawing-canvas-surface {
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}

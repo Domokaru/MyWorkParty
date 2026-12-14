@@ -1,0 +1,20 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "USAA": {
+        ".read": true,
+        ".write": true
+      }
+    },
+    "triviaBank": {
+      ".read": true,
+      ".write": true
+    },
+    "drawingBank": {
+      ".read": true,
+      ".write": true
+    }
+  }
+}

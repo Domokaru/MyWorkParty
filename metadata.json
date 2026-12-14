@@ -1,0 +1,6 @@
+{
+  "name": "Team Morrissey Holiday Blast",
+  "description": "Real-time holiday multiplayer trivia and drawing party game for Microsoft Teams with a festive Host broadcast screen and mobile touch controllers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

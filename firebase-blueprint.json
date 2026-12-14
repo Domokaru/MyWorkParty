@@ -1,0 +1,423 @@
+{
+  "entities": {
+    "Room": {
+      "title": "HolidayGameRoom",
+      "description": "Authoritative game state and canvas metadata for Team Morrissey Holiday Blast room USAA.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 10,
+          "pattern": "^[A-Z0-9]+$",
+          "description": "Hardcoded room code USAA."
+        },
+        "hostUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the active Game Master controlling this room."
+        },
+        "hostJoinCode": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 16,
+          "description": "Game Master join code used to claim host control (USAA123)."
+        },
+        "phase": {
+          "type": "string",
+          "enum": [
+            "LOBBY",
+            "TRIVIA_QUESTION",
+            "TRIVIA_REVEAL",
+            "LEADERBOARD",
+            "DRAWING",
+            "DRAWING_GUESS",
+            "DRAWING_REVEAL",
+            "FINAL_LEADERBOARD"
+          ],
+          "description": "Current game loop phase."
+        },
+        "isLocked": {
+          "type": "boolean",
+          "description": "When true, new players cannot join the room."
+        },
+        "currentRoundIndex": {
+          "type": "number",
+          "description": "Zero-based index into gamePlan."
+        },
+        "timerEndsAt": {
+          "type": "number",
+          "description": "Epoch ms when the current timed phase ends (0 when untimed)."
+        },
+        "activeDrawerId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID of the active artist during drawing phases, or empty string."
+        },
+        "currentQuestionId": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Active trivia question identifier, or empty string."
+        },
+        "triviaRoundCount": {
+          "type": "number",
+          "description": "Number of trivia questions to play per game session (1 to 50, default 10)."
+        },
+        "drawingRoundCount": {
+          "type": "number",
+          "description": "Number of drawing rounds to play per game session (1 to 15, default 5)."
+        },
+        "sessionQuestionIds": {
+          "type": "array",
+          "description": "Bounded ordered list (max 50) of Fisher-Yates shuffled trivia question IDs for the active session."
+        },
+        "currentQuestionIndex": {
+          "type": "number",
+          "description": "Zero-based index into sessionQuestionIds for the current trivia question."
+        },
+        "presetId": {
+          "type": "string",
+          "enum": ["quick", "classic", "marathon"],
+          "description": "Legacy holiday party preset identifier."
+        },
+        "gamePlan": {
+          "type": "array",
+          "description": "Bounded ordered list (max 65) of trivia and drawing round descriptors."
+        },
+        "drawnPlayerIds": {
+          "type": "array",
+          "description": "Bounded list (max 50) of player UIDs who have drawn in the current rotation."
+        },
+        "eligibleGuesserIds": {
+          "type": "array",
+          "description": "Bounded list (max 50) of player UIDs eligible to guess in the active drawing round."
+        },
+        "roundBaseScores": {
+          "type": "object",
+          "description": "Snapshot of cumulative scores before the active round for live override recalculation."
+        },
+        "canvasPrompt": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Publicly revealed drawing prompt during DRAWING_REVEAL (empty while hidden)."
+        },
+        "canvasAliases": {
+          "type": "array",
+          "description": "Bounded list (max 15) of accepted aliases exposed on DRAWING_REVEAL."
+        },
+        "canvasIsComplete": {
+          "type": "boolean",
+          "description": "True once the drawing phase completes and guessing opens."
+        },
+        "phaseChangedAt": {
+          "type": "number",
+          "description": "Epoch ms timestamp marking the last phase transition for snow flurry animations."
+        },
+        "showQuestionOnPhones": {
+          "type": "boolean",
+          "description": "When true, trivia question text is displayed on mobile player controllers alongside answer buttons."
+        },
+        "fastestTriviaPlayerId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID of the fastest correct responder for the current trivia reveal (+0.1 speed tie-breaker), or empty string."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "roomCode",
+        "hostUid",
+        "hostJoinCode",
+        "phase",
+        "isLocked",
+        "currentRoundIndex",
+        "timerEndsAt",
+        "activeDrawerId",
+        "currentQuestionId",
+        "presetId",
+        "gamePlan",
+        "drawnPlayerIds",
+        "eligibleGuesserIds",
+        "roundBaseScores",
+        "canvasPrompt",
+        "canvasAliases",
+        "canvasIsComplete",
+        "phaseChangedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomSecret": {
+      "title": "DrawingRoundSecret",
+      "description": "Secret drawing prompt and aliases readable only by the Game Master and active artist during DRAWING and DRAWING_GUESS.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "acceptedAliases": {
+          "type": "array",
+          "description": "Bounded list (max 15) of accepted aliases for smart matching."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["roomId", "prompt", "acceptedAliases", "updatedAt"]
+    },
+    "Player": {
+      "title": "HolidayPlayer",
+      "description": "Public game participation record for a player in room USAA (no PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 44
+        },
+        "score": {
+          "type": "number"
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "joinedAt": {
+          "type": "number"
+        },
+        "currentTriviaAnswer": {
+          "type": "string",
+          "enum": ["", "A", "B", "C", "D"]
+        },
+        "currentTriviaAnsweredAt": {
+          "type": "number",
+          "description": "Epoch ms timestamp when the player locked in their trivia answer for Fastest Finger tie-breaking."
+        },
+        "currentGuess": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "guessCorrectOverride": {
+          "type": "string",
+          "enum": ["auto", "correct", "incorrect"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "roomId",
+        "name",
+        "score",
+        "connected",
+        "joinedAt",
+        "currentTriviaAnswer",
+        "currentGuess",
+        "guessCorrectOverride",
+        "updatedAt"
+      ]
+    },
+    "Stroke": {
+      "title": "CanvasStroke",
+      "description": "Normalized 0.0-1.0 vector brush stroke drawn by the active artist.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "drawerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "color": {
+          "type": "string",
+          "enum": [
+            "#1A1E2E",
+            "#E63946",
+            "#1B7F5C",
+            "#2563EB",
+            "#F4C430",
+            "#8B4513",
+            "#38BDF8",
+            "#FFFFFF"
+          ]
+        },
+        "size": {
+          "type": "number"
+        },
+        "points": {
+          "type": "array",
+          "description": "Bounded list (max 250) of normalized {x, y} coordinates."
+        },
+        "createdAt": {
+          "type": "number"
+        },
+        "serverCreatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "roomId",
+        "drawerUid",
+        "color",
+        "size",
+        "points",
+        "createdAt",
+        "serverCreatedAt"
+      ]
+    },
+    "TriviaBank": {
+      "title": "HolidayTriviaBank",
+      "description": "Top-level 50-question holiday and USAA trivia bank stored independently so it survives room resets.",
+      "type": "object",
+      "properties": {
+        "bankId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostJoinCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "questionCount": {
+          "type": "number"
+        },
+        "questions": {
+          "type": "array",
+          "description": "Bounded list (1 to 50) of trivia question objects including id, category, question, options, correctOption, and funFact."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["bankId", "hostJoinCode", "questionCount", "questions", "updatedAt"]
+    },
+    "DrawingBank": {
+      "title": "HolidayDrawingBank",
+      "description": "Top-level 25-prompt simplified holiday drawing bank stored independently so it survives room resets.",
+      "type": "object",
+      "properties": {
+        "bankId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostJoinCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "promptCount": {
+          "type": "number"
+        },
+        "prompts": {
+          "type": "array",
+          "description": "Bounded list (1 to 50) of simplified drawing prompt objects including id, prompt, and acceptedAliases."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["bankId", "hostJoinCode", "promptCount", "prompts", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "RBAC admin marker document for privileged room administrators.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/triviaBank/{bankId}": {
+      "schema": { "$ref": "#/entities/TriviaBank" },
+      "description": "Top-level persistent 50-question trivia bank anchored at /triviaBank/default."
+    },
+    "/drawingBank/{bankId}": {
+      "schema": { "$ref": "#/entities/DrawingBank" },
+      "description": "Top-level persistent 25-prompt simplified holiday drawing bank anchored at /drawingBank/default."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Authoritative holiday party room state anchored at /rooms/USAA."
+    },
+    "/rooms/{roomId}/secrets/{secretId}": {
+      "schema": { "$ref": "#/entities/RoomSecret" },
+      "description": "Secret drawing prompt restricted to the Game Master and active artist."
+    },
+    "/rooms/{roomId}/players/{playerId}": {
+      "schema": { "$ref": "#/entities/Player" },
+      "description": "Player roster, answers, guesses, and cumulative scores for room USAA."
+    },
+    "/rooms/{roomId}/strokes/{strokeId}": {
+      "schema": { "$ref": "#/entities/Stroke" },
+      "description": "Normalized brush strokes synced live during DRAWING rounds."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role registry (read-only by admins, never self-assigned by clients)."
+    }
+  }
+}
